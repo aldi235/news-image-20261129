@@ -1,79 +1,76 @@
-// THE WORLD TODAY — Sunday 29 November 2026.
-// Entry program for the make.fun competition news-image-20261129.
-// It places the pre-rendered front page (entry.png, built at authoring
-// time by draw_news.py) into the grader's output directory, checking
-// first that the file is a whole 1024x1024 PNG under the 1 MiB cap.
-// Runs on Node 22 with the standard library only; no network, no deps.
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+// Entry point for the news-image-20261129 submission.
+//
+// Copies the pre-rendered entry.png into $MAKEFUN_OUTPUT_DIR using only
+// the Node standard library, after validating the file is a real
+// 1024x1024 PNG under the 1 MiB size cap. The copy is then checked to be
+// byte-identical to the source, so the run is deterministic.
+//
+// Run:  mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const MAX_BYTES = 1048576;
-const EXPECTED_W = 1024;
-const EXPECTED_H = 1024;
+const PNG_SIGNATURE = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+]);
+const MAX_BYTES = 1024 * 1024;
+const EXPECTED_WIDTH = 1024;
+const EXPECTED_HEIGHT = 1024;
 
-const repoRoot = resolve(fileURLToPath(import.meta.url), "..");
-const sourcePath = join(repoRoot, "entry.png");
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-const targetPath = join(outputDir, "entry.png");
-
-function abort(reason: string): never {
-  console.error(`news-image-20261129: ${reason}`);
-  process.exit(1);
+function fail(message: string): never {
+  throw new Error(`entry check failed: ${message}`);
 }
 
-// Validation covers the whole file, not just the header: signature,
-// size cap, IHDR dimensions and colour format, and the closing IEND
-// chunk, so a truncated or corrupted image can never reach the judge.
-function checkImage(image: Buffer): void {
-  if (image.length < PNG_MAGIC.length + 25) {
-    abort(`image too short to be a PNG (${image.length} bytes)`);
-  }
-  if (!image.subarray(0, 8).equals(PNG_MAGIC)) {
-    abort("bundled image does not start with the PNG signature");
-  }
-  if (image.length > MAX_BYTES) {
-    abort(`image is ${image.length} bytes, above the ${MAX_BYTES} byte cap`);
-  }
-  // Width and height live in the IHDR chunk: 4-byte length, "IHDR",
-  // then 13 bytes of data starting with width and height, big-endian.
-  const ihdrLength = image.readUInt32BE(8);
-  const ihdrType = image.toString("latin1", 12, 16);
-  if (ihdrType !== "IHDR" || ihdrLength !== 13) {
-    abort("bundled image has no valid IHDR chunk");
-  }
-  const width = image.readUInt32BE(16);
-  const height = image.readUInt32BE(20);
-  if (width !== EXPECTED_W || height !== EXPECTED_H) {
-    abort(`image is ${width}x${height}, expected ${EXPECTED_W}x${EXPECTED_H}`);
-  }
-  const bitDepth = image[24];
-  const colourType = image[25];
-  if (bitDepth !== 8 || (colourType !== 2 && colourType !== 6)) {
-    abort(`unsupported PNG: bit depth ${bitDepth}, colour type ${colourType}`);
-  }
-  // A whole PNG ends with a 12-byte IEND chunk: length 0, "IEND", CRC.
-  if (image.length < 12 || image.toString("latin1", image.length - 8, image.length - 4) !== "IEND") {
-    abort("bundled image has no closing IEND chunk");
-  }
+function sha256Hex(data: Buffer): string {
+  return createHash("sha256").update(data).digest("hex");
 }
 
-if (!existsSync(sourcePath)) {
-  abort(`cannot find bundled image at ${sourcePath}`);
+function main(): void {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const sourcePath = join(here, "entry.png");
+  const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+  const destPath = join(outDir, "entry.png");
+
+  if (!existsSync(sourcePath)) {
+    fail(`entry.png not found next to main.ts (${sourcePath})`);
+  }
+  const data = readFileSync(sourcePath);
+
+  if (data.length > MAX_BYTES) {
+    fail(`entry.png is ${data.length} bytes, over the 1 MiB cap`);
+  }
+  if (data.length < 8 || !data.subarray(0, 8).equals(PNG_SIGNATURE)) {
+    fail("entry.png does not start with the PNG signature");
+  }
+
+  const width = data.readUInt32BE(16);
+  const height = data.readUInt32BE(20);
+  if (width !== EXPECTED_WIDTH || height !== EXPECTED_HEIGHT) {
+    fail(`entry.png is ${width}x${height}, expected 1024x1024`);
+  }
+
+  // A well-formed PNG ends with a 12-byte IEND chunk: zero length,
+  // the ASCII type "IEND", and its CRC. Reject truncated files.
+  if (data.length < 12) {
+    fail("entry.png is too short to hold an IEND chunk");
+  }
+  const tail = data.subarray(data.length - 12);
+  if (tail.readUInt32BE(0) !== 0 || tail.subarray(4, 8).toString("ascii") !== "IEND") {
+    fail("entry.png does not end with a valid IEND chunk");
+  }
+
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(destPath, data);
+
+  const copied = readFileSync(destPath);
+  if (!copied.equals(data)) {
+    fail("copied entry.png differs from the source");
+  }
+
+  console.log(`entry.png OK: ${width}x${height}, ${data.length} bytes`);
+  console.log(`sha256: ${sha256Hex(data)}`);
+  console.log(`copied to ${destPath} (byte-identical)`);
 }
 
-const image = readFileSync(sourcePath);
-checkImage(image);
-
-mkdirSync(resolve(outputDir), { recursive: true });
-copyFileSync(sourcePath, targetPath);
-
-const written = readFileSync(targetPath);
-if (!written.equals(image)) {
-  abort("output file differs from the bundled image");
-}
-console.log(
-  `news-image-20261129: wrote ${targetPath} (${written.length} bytes, ` +
-    `${EXPECTED_W}x${EXPECTED_H} PNG, byte-identical to source)`,
-);
+main();

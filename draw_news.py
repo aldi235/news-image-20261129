@@ -1,336 +1,519 @@
 #!/usr/bin/env python3
-"""Render THE WORLD TODAY — Sunday 29 November 2026 — 1024x1024 PNG.
+"""Render THE WORLD TODAY — Sunday, 29 November 2026.
 
-Newspaper front page: masthead, 3 lead stories, a numbers strip, a UTC
-timeline, a schematic world map with hotspots, a markets panel, and 39
-short region stories (42 stories total), each tagged with its source and
-date. Every story happened or was first reported on Sat 28 / Sun 29 Nov
-2026, except where a different date is tagged on the story itself. The
-19 Nov Shenzhen trilateral summit is deliberately NOT presented as
-29 Nov news. Build-time only; the grader never runs this file.
+A 1024x1024 newspaper front page: 3 lead stories, 42 stories across
+7 regions, a UTC timeline strip, a schematic world map with 10 hotspots,
+and a markets panel (Friday 27 Nov closes). Build-time only; the grader
+never runs this file. Run:  python3 draw_news.py
 """
 import os
-
 from PIL import Image, ImageDraw, ImageFont
 
 W, H = 1024, 1024
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "entry.png")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.png")
 
-PAPER = (248, 244, 235)
+FONT_DIR = "/usr/share/fonts/truetype/dejavu"
+
+
+def font(name, size):
+    return ImageFont.truetype(os.path.join(FONT_DIR, name), size)
+
+
+F_TITLE = font("DejaVuSerif-Bold.ttf", 47)
+F_SUB = font("DejaVuSans.ttf", 12)
+F_KICK = font("DejaVuSans-Bold.ttf", 11)
+F_LEAD_HEAD = font("DejaVuSerif-Bold.ttf", 16)
+F_LEAD_BODY = font("DejaVuSans.ttf", 11)
+F_SRC = font("DejaVuSans.ttf", 9)
+F_REG = font("DejaVuSans-Bold.ttf", 12)
+F_HEAD = font("DejaVuSans-Bold.ttf", 12)
+F_BODY = font("DejaVuSans.ttf", 9.5)
+F_TIME = font("DejaVuSans-Bold.ttf", 10)
+F_TL = font("DejaVuSans.ttf", 10)
+F_TLEV = font("DejaVuSans.ttf", 9.5)
+F_MAP_LBL = font("DejaVuSans-Bold.ttf", 9)
+F_NUM = font("DejaVuSans-Bold.ttf", 8)
+F_MKT_T = font("DejaVuSans-Bold.ttf", 11)
+F_MKT = font("DejaVuSans.ttf", 10)
+F_MKT_B = font("DejaVuSans-Bold.ttf", 10)
+F_FOOT = font("DejaVuSans.ttf", 9)
+
+NAVY = (16, 36, 62)
+NAVY_LT = (28, 58, 94)
+RED = (178, 34, 24)
 INK = (18, 18, 18)
-GREY = (96, 92, 82)
-RED = (158, 28, 28)
-NAVY = (24, 46, 82)
-PALE = (233, 227, 213)
-LAND = (216, 208, 190)
-COAST = (118, 108, 90)
-GREEN = (18, 108, 48)
-WHITE = (255, 255, 255)
+GREY = (110, 110, 110)
+LINE = (190, 190, 190)
+PAPER = (255, 255, 255)
+PANEL = (243, 245, 247)
+MAP_BG = (232, 239, 245)
+LAND = (201, 214, 192)
+GREEN = (18, 120, 60)
+DARKRED = (178, 34, 24)
 
-SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
-SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-
-
-def F(path, size):
-    return ImageFont.truetype(path, size)
-
-
-def wrap_rich(d, x, y, width, parts, max_lines, lh):
-    words = []
-    for text, fnt, col in parts:
-        for w in text.split(" "):
-            words.append((w, fnt, col))
-    lines, cur, cur_w = [], [], 0
-    gap = d.textlength(" ", font=parts[0][1])
-    for word, fnt, col in words:
-        ww = d.textlength(word, font=fnt)
-        extra = ww if not cur else ww + gap
-        if cur and cur_w + extra > width:
-            lines.append(cur)
-            cur, cur_w = [(word, fnt, col)], ww
-        else:
-            cur.append((word, fnt, col))
-            cur_w += extra
-    if cur:
-        lines.append(cur)
-    lines = lines[:max_lines]
-    for i, line in enumerate(lines):
-        cx = x
-        for j, (word, fnt, col) in enumerate(line):
-            if j:
-                cx += d.textlength(" ", font=fnt)
-            d.text((cx, y + i * lh), word, font=fnt, fill=col)
-            cx += d.textlength(word, font=fnt)
-    return len(lines)
+REGION_COLORS = {
+    "NORTH AMERICA": (16, 36, 62),
+    "LATIN AMERICA": (122, 63, 12),
+    "EUROPE": (28, 58, 94),
+    "MIDDLE EAST": (120, 28, 28),
+    "AFRICA": (20, 90, 70),
+    "ASIA-PACIFIC": (90, 40, 110),
+    "TECH / SCIENCE": (70, 70, 70),
+}
 
 
-def wrap_words(d, text, fnt, width):
-    words = text.split(" ")
-    lines, cur, cur_w = [], [], 0
-    gap = d.textlength(" ", font=fnt)
+def wrap(draw, text, fnt, width, max_lines):
+    """Wrap text to `width` px, at most `max_lines` lines.
+
+    An ellipsis is added ONLY when words were actually cut off.
+    """
+    words = text.split()
+    lines, cur = [], ""
+    truncated = False
     for word in words:
-        ww = d.textlength(word, font=fnt)
-        extra = ww if not cur else ww + gap
-        if cur and cur_w + extra > width:
-            lines.append(" ".join(cur))
-            cur, cur_w = [word], ww
+        trial = (cur + " " + word).strip()
+        if draw.textlength(trial, font=fnt) <= width:
+            cur = trial
         else:
-            cur.append(word)
-            cur_w += extra
-    if cur:
-        lines.append(" ".join(cur))
+            if cur:
+                lines.append(cur)
+            cur = word
+            if len(lines) == max_lines:
+                truncated = True
+                break
+    if not truncated and cur and len(lines) < max_lines:
+        lines.append(cur)
+    if truncated and lines:
+        last = lines[-1]
+        while draw.textlength(last + "…", font=fnt) > width and len(last) > 1:
+            last = last[:-1]
+        lines[-1] = last + "…"
     return lines
 
 
-def tag_for(source, day="29 NOV"):
-    return ("[" + source + " · " + day + "]").replace(" ", "\u00a0")
+def draw_text_block(draw, x, y, text, fnt, width, max_lines, fill=INK, leading=0):
+    lines = wrap(draw, text, fnt, width, max_lines)
+    lh = fnt.size + leading
+    for i, ln in enumerate(lines):
+        draw.text((x, y + i * lh), ln, font=fnt, fill=fill)
+    return y + len(lines) * lh
 
 
-def story_parts(head, detail, source, day="29 NOV"):
-    return [
-        (head + " — ", F(SANS_B, 10), INK),
-        (detail + "  ", F(SANS, 10), INK),
-        (tag_for(source, day), F(SANS_B, 7.5), GREY),
-    ]
-
-
-def hline(d, x, y, w, col=INK, thick=1):
-    d.line([(x, y), (x + w, y)], fill=col, width=thick)
-
-
-canvas = Image.new("RGB", (W, H), PAPER)
-d = ImageDraw.Draw(canvas)
-MX = 24
-CW = W - 2 * MX
-
-# ---------------- Masthead ----------------
-d.text((MX, 4), "THE WORLD TODAY", font=F(SERIF_B, 48), fill=INK)
-d.text((W - MX - 236, 20), "SUNDAY", font=F(SANS_B, 20), fill=RED)
-d.text((W - MX - 236, 44), "29 NOVEMBER 2026", font=F(SANS_B, 20), fill=INK)
-hline(d, MX, 76, CW, thick=3)
-d.text((MX, 80),
-       "ONE DAY'S WORLD NEWS — IN A SINGLE IMAGE  ·  42 STORIES  ·  7 REGIONS",
-       font=F(SANS_B, 11), fill=NAVY)
-
-# ---------------- Lead stories ----------------
 LEADS = [
-    ("SPAIN VOTES IN SNAP ELECTION",
-     "Spaniards vote today in a snap general election, with final polls "
-     "putting the conservative People's Party ahead of PM Sanchez's "
-     "Socialists and Vox third — the right's first win in years.",
-     "REUTERS"),
-    ("MYANMAR STRIKES KILL ~60",
-     "Witnesses report three days of airstrikes killed about 60 people, "
-     "including 21 at a wedding venue in Moe Bye, five of them children.",
-     "AP"),
-    ("DRONE WAR AT RECORD PACE",
-     "Russia claims 1,246 Ukrainian drones downed overnight, 400+ bound "
-     "for Moscow. Ukraine says it hit back with 460+ drones at Moscow, "
-     "shutting airports; Kyiv offers a Black Sea ceasefire.",
-     "REUTERS"),
+    ("LEAD 1 — SPAIN",
+     "Spain votes in snap election as PP leads polls",
+     "38.7m Spaniards vote today. Feijóo's People's Party leads on "
+     "~31–32%, ahead of Sánchez's Socialists, with Vox at ~17–19% — "
+     "the far right could enter government for the first time since Franco.",
+     "REUTERS · 29 NOV"),
+    ("LEAD 2 — MYANMAR",
+     "Airstrikes kill ~60 in Myanmar, wedding bombed",
+     "Junta jets hit a wedding in Moe Bye, killing 21 incl. five children; "
+     "a market strike in Rakhine killed nine. A school bombing on Thursday "
+     "killed about 29 more.",
+     "REUTERS · AFP · 29 NOV"),
+    ("LEAD 3 — DRONE WAR",
+     "Record drone night: Russia claims 1,246 downed",
+     "Moscow says it downed a near-record 1,246 Ukrainian drones overnight, "
+     "460+ aimed at the capital; ten civilians were killed across Ukraine "
+     "on Saturday.",
+     "AP · REUTERS · 29 NOV"),
 ]
-lead_y = 102
-lead_w = (CW - 24) // 3
-f_lead_h = F(SANS_B, 14)
-for i, (head, deck, src) in enumerate(LEADS):
-    x = MX + i * (lead_w + 12)
-    head_lines = wrap_words(d, "%d. %s" % (i + 1, head), f_lead_h, lead_w)[:2]
-    for j, line in enumerate(head_lines):
-        d.text((x, lead_y + j * 17), line, font=f_lead_h, fill=RED)
-    deck_y = lead_y + 22 + (len(head_lines) - 1) * 17
-    wrap_rich(d, x, deck_y, lead_w, [(deck, F(SANS, 11.5), INK)], 4, 15)
-    d.text((x, lead_y + 104), "— %s · 29 NOV 2026" % src,
-           font=F(SANS_B, 9), fill=GREY)
-    if i < 2:
-        d.line([(x + lead_w + 6, lead_y), (x + lead_w + 6, lead_y + 100)],
-               fill=PALE, width=1)
 
-# ---------------- Numbers strip ----------------
-ny = 236
-d.rectangle([MX, ny, W - MX, ny + 38], fill=NAVY)
-NUMBERS = [
-    ("S&P 500", "7,297  +1.6%"),
-    ("NASDAQ", "24,130  +2.3%"),
-    ("DOW", "50,775  +1.2%"),
-    ("BRENT", "$95.44  +3% wk"),
-    ("GOLD", "$3,650  +3.2%"),
-    ("BITCOIN", "$59,255  -0.9%"),
-]
-cell = CW // 6
-for i, (lab, val) in enumerate(NUMBERS):
-    x = MX + i * cell
-    d.text((x + 8, ny + 5), lab, font=F(SANS_B, 8.5), fill=(178, 194, 220))
-    d.text((x + 8, ny + 19), val, font=F(SANS_B, 12.5), fill=WHITE)
-
-# ---------------- UTC timeline ----------------
-ty = 286
-d.text((MX, ty), "THE DAY AS IT UNFOLDED  (TIMES UTC, APPROX.)",
-       font=F(SANS_B, 11), fill=NAVY)
-hline(d, MX, ty + 16, CW, col=NAVY)
-TIMELINE = [
-    ("00:30", "Myanmar wedding-strike toll reported: ~60 dead"),
-    ("05:00", "M5.0 quake shakes Los Angeles; no major damage"),
-    ("09:00", "Spain's snap-election polls open"),
-    ("13:00", "Black Friday: US online spend $13.1bn, +11%"),
-    ("15:00", "Russia claims record 1,246 drones downed"),
-    ("20:00", "Trump-backed WLFI token falls ~50% overnight"),
-]
-tw = CW // 6
-for i, (t, ev) in enumerate(TIMELINE):
-    x = MX + i * tw
-    d.ellipse([x + 2, ty + 24, x + 10, ty + 32], fill=RED)
-    d.text((x + 14, ty + 22), t, font=F(SANS_B, 11), fill=RED)
-    wrap_rich(d, x + 2, ty + 40, tw - 8, [(ev, F(SANS, 9.5), INK)], 2, 12)
-
-# ---------------- Map + markets panel ----------------
-my = 360
-d.text((MX, my), "THE WORLD AT A GLANCE — WHERE THE NEWS HAPPENED",
-       font=F(SANS_B, 11), fill=NAVY)
-hline(d, MX, my + 16, 636, col=NAVY)
-LANDS = [
-    [(58, 396), (148, 386), (208, 390), (224, 412), (204, 432), (170, 448),
-     (138, 442), (108, 458), (74, 452), (54, 428), (44, 408)],
-    [(204, 468), (234, 463), (250, 482), (240, 508), (214, 516), (198, 492)],
-    [(330, 388), (374, 383), (394, 396), (380, 412), (350, 418), (332, 406)],
-    [(330, 423), (380, 420), (400, 438), (390, 473), (360, 498), (340, 478),
-     (328, 448)],
-    [(400, 388), (560, 383), (620, 398), (630, 423), (600, 448), (540, 458),
-     (480, 453), (430, 438), (405, 413)],
-    [(540, 483), (600, 478), (615, 493), (580, 506), (545, 498)],
-]
-for poly in LANDS:
-    d.polygon(poly, fill=LAND, outline=COAST)
-
-SPOTS = [
-    (150, 420, "WASHINGTON", 10, -4),
-    (96, 428, "LOS ANGELES", -72, 8),
-    (378, 392, "KYIV", 10, -16),
-    (336, 396, "MADRID", -64, -20),
-    (428, 440, "HORMUZ", 10, 0),
-    (408, 422, "GAZA", -48, -12),
-    (366, 460, "SUDAN", 10, 4),
-    (562, 430, "TAIPEI", 10, 2),
-    (540, 418, "MOE BYE", -56, -16),
-    (578, 488, "MELBOURNE", -72, -16),
-]
-f_spot = F(SANS_B, 8.5)
-for hx, hy, lab, dx, dy in SPOTS:
-    d.ellipse([hx - 4, hy - 4, hx + 4, hy + 4], fill=RED, outline=WHITE)
-    lx, ly = hx + dx, hy + dy
-    for ox, oy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-        d.text((lx + ox, ly + oy), lab, font=f_spot, fill=PAPER)
-    d.text((lx, ly), lab, font=f_spot, fill=RED)
-
-mkx = 676
-d.text((mkx, my), "MARKETS — FRI 27 NOV CLOSE", font=F(SANS_B, 11), fill=NAVY)
-hline(d, mkx, my + 16, W - MX - mkx, col=NAVY)
-MARKETS = [
-    ("Nikkei 225", "58,711", "+2.1%", GREEN),
-    ("Kospi", "4,916", "+4.3%", GREEN),
-    ("Shanghai Comp.", "3,606", "+3.7%", GREEN),
-    ("Hang Seng", "22,695", "+2.1%", GREEN),
-    ("Brent crude", "$95.44", "+3% wk", GREEN),
-    ("Gold", "$3,650", "+3.2%", GREEN),
-    ("Silver", "$43.23", "+7.9%", GREEN),
-    ("Bitcoin", "$59,255", "-0.9%", RED),
-]
-for i, (name, val, chg, col) in enumerate(MARKETS):
-    y = my + 24 + i * 16
-    d.text((mkx, y), name, font=F(SANS, 11), fill=INK)
-    d.text((mkx + 150, y), val, font=F(SANS_B, 11), fill=INK)
-    d.text((mkx + 240, y), chg, font=F(SANS_B, 11), fill=col)
-hline(d, MX, 514, CW, thick=1)
-
-# ---------------- Region stories ----------------
-def block(d, x, y, w, title, stories, height, max_lines=2):
-    d.rectangle([x, y, x + w, y + 19], fill=RED)
-    d.text((x + 6, y + 3), title, font=F(SANS_B, 11), fill=WHITE)
-    sy = y + 25
-    slot = (height - 25) // len(stories)
-    lh = 11.5 if max_lines == 2 else 11
-    for head, detail, src, day in stories:
-        wrap_rich(d, x, sy, w, story_parts(head, detail, src, day),
-                  max_lines, lh)
-        sy += slot
-    return y + height
-
-
-ROW1_Y, ROW1_H = 526, 232
-ROW1 = [
+# (headline, summary, source) — headlines short, summaries <= ~115 chars.
+REGIONS = [
     ("NORTH AMERICA", [
-        ("Black Friday", "US online spend hits a record $13.1bn, +11% YoY, Adobe says; shoppers snap up toys and AI gadgets.", "REUTERS", "29 NOV"),
-        ("LA quake", "Magnitude 5.0 quake off Manhattan Beach shakes Los Angeles; no major damage reported.", "AP", "29 NOV"),
-        ("US growth", "Economy grew 4.3% annualised in Q3, the fastest in three years, figures released Wed show.", "NYT", "28 NOV"),
-        ("Iowa blast", "EPA water tests after the Army's explosives detonation find no lead in drinking supplies.", "REUTERS", "28 NOV"),
-        ("WLFI plunge", "Trump-backed World Liberty crypto token falls around 50% overnight.", "REUTERS", "28 NOV"),
+        ("California hit by M5.0 quake",
+         "A magnitude 5.0 quake struck California, USGS says, followed by "
+         "a 4.2 aftershock off Hermosa Beach.",
+         "USGS · 29 NOV"),
+        ("CNN airs unseen Epstein photos",
+         "CNN broadcast previously unpublished photos of Jeffrey Epstein at "
+         "Donald Trump's 1993 wedding.",
+         "CNN · 29 NOV"),
+        ("Trump threatens to halt trade",
+         "Trump suggested ending trade with Mexico and the EU if the Federal "
+         "Reserve does not cut interest rates.",
+         "AP · 29 NOV"),
+        ("ICE shooting in Austin sparks fury",
+         "A 28-year-old Venezuelan man was shot by an ICE agent in Austin, "
+         "Texas, drawing protests.",
+         "AP · 29 NOV"),
+        ("Beach Boys' Mike Love dies at 85",
+         "Mike Love, frontman of the Beach Boys, has died aged 85, the band's "
+         "representatives confirmed.",
+         "AP · 29 NOV"),
     ]),
     ("LATIN AMERICA", [
-        ("Falklands oil", "Tribunal dismisses Argentina's bid to halt Sea Lion oil drilling off the Falkland Islands.", "REUTERS", "29 NOV"),
-        ("Peru crash", "Air Force helicopter crashes in the remote VRAEM valley on a rescue mission; 8 killed, pilot survives.", "AP", "28 NOV"),
-        ("Venezuela drones", "Acting President Rodriguez orders a new Unmanned Systems Command for airspace defence.", "AP", "28 NOV"),
-        ("UN envoy barred", "Costa Rica bars UN rapporteur Albanese, holds her two nights at San Jose airport; she flies to Mexico.", "REUTERS", "28 NOV"),
+        ("Ecuador votes in local elections",
+         "Ecuador elects 222 mayors and 23 prefects today, the first local "
+         "test for President Noboa's party.",
+         "RIO TIMES · 29 NOV"),
+        ("São Paulo police raids kill 84",
+         "Two police operations on the São Paulo coast killed 84 people, "
+         "mostly Black men, defenders say.",
+         "G1 · 28 NOV"),
+        ("Mexico bus crash kills five",
+         "Five people died, including a child, when a bus from Saltillo hit "
+         "a truck near Rincón de Romos.",
+         "RIO TIMES · 28 NOV"),
+        ("Machado returns from exile",
+         "María Corina Machado returned after nearly a year in exile: "
+         "“I am here. With you.”",
+         "BBC · 29 NOV"),
     ]),
     ("EUROPE", [
-        ("Spain votes", "Snap election today; Supreme Court sidelines thousands of new citizens on the eve of the vote.", "REUTERS", "29 NOV"),
-        ("German budget", "Bundestag passes a record EUR 556bn 2027 budget, 317-260, with EUR 210bn in new borrowing.", "REUTERS", "28 NOV"),
-        ("UK cyber hit", "Pensions Dept confirms a deliberate cyber attack caused an outage; payments continue.", "AP", "29 NOV"),
-        ("Brentford rout", "Brentford thrash Manchester United 4-0 at Old Trafford; Pochettino's home debut turns sour.", "REUTERS", "28 NOV"),
-        ("Georgia rallies", "Tens of thousands rally against the government in Georgia.", "AP", "29 NOV"),
-        ("Kate film", "Princess Kate climbs mountains and fights cancer in an intimate new documentary.", "REUTERS", "28 NOV"),
+        ("France slides into recession",
+         "France has fallen into recession as the government struggles to "
+         "rein in its deficit, official data show.",
+         "FT · 29 NOV"),
+        ("UK benefits system hit by cyberattack",
+         "Britain's £340bn benefits system was hit by a cyberattack detected "
+         "Thursday, forcing systems offline.",
+         "BBC · 29 NOV"),
+        ("EU budget talks end in deadlock",
+         "EU budget talks ended short as spending rows intensified, with no "
+         "deal on the bloc's next long-term budget.",
+         "EU · 29 NOV"),
+        ("Tirana clashes over PM Rama",
+         "Clashes erupted in Tirana as thousands protested demanding Prime "
+         "Minister Edi Rama step down.",
+         "AP · 28 NOV"),
+        ("Thousands rally in Georgia",
+         "Many citizens rallied against the government across Georgia in the "
+         "latest wave of street protests.",
+         "AP · 29 NOV"),
+        ("Drones downed at UK airbase",
+         "US troops shot down drones at RAF Lakenheath; fingers point to "
+         "Iran, the Financial Times reports.",
+         "FT · 29 NOV"),
     ]),
-    ("TECH / SCIENCE", [
-        ("AI maths scare", "AI firms sit on 'bombshell' maths breakthroughs that could upend encryption, top scientist warns.", "GUARDIAN", "29 NOV"),
-        ("Cloud breach", "Hackers breach the US Air Force's flagship Cloud One platform, Reuters reports, citing sources.", "REUTERS", "28 NOV"),
-        ("OpenAI maths", "OpenAI claims 9 maths breakthroughs ahead of full proof checks.", "AP", "28 NOV"),
-        ("Space data", "FCC authorises SpaceX to test space-based data centres — up to 1m satellites — a US first.", "FCC", "25 NOV"),
-    ]),
-]
-rw1 = (CW - 24) // 4
-for i, (title, stories) in enumerate(ROW1):
-    block(d, MX + i * (rw1 + 8), ROW1_Y, rw1, title, stories, ROW1_H,
-          max_lines=3 if len(stories) <= 5 else 2)
-
-ROW2_Y, ROW2_H = 766, 234
-ROW2 = [
     ("MIDDLE EAST", [
-        ("Hayya targeted", "Hamas says Israel tried to kill leader Izz al-Din al-Hayya in Gaza City; he and his family survive.", "AP", "29 NOV"),
-        ("MSF staff killed", "Israeli strike kills two MSF staff outside a Gaza City clinic; 17 MSF staff now killed in Gaza.", "MSF", "28 NOV"),
-        ("Hormuz mines", "Two tankers explode and catch fire after hitting naval mines near the Strait of Hormuz.", "REUTERS", "29 NOV"),
-        ("Iran drone", "Iran claims it downed an enemy drone over the Strait of Hormuz; no independent confirmation.", "AP", "29 NOV"),
-        ("Houthi missiles", "Saudi-led coalition says it destroyed 3 Houthi ballistic missiles aimed at southern Saudi Arabia.", "SPA", "29 NOV"),
-        ("Yemen hijack", "Ship hijack in the Gulf of Aden ends with the crew safe after armed men leave the vessel.", "AP", "29 NOV"),
-        ("Netanyahu appeal", "Netanyahu offers to let rival Eisenkot lead a unity government first, as his grip slips.", "REUTERS", "28 NOV"),
-        ("Hunger warning", "UN warns hunger will deepen in the Middle East as war, fuel costs and aid cuts collide.", "UN", "28 NOV"),
+        ("Airstrike kills two MSF staff",
+         "An Israeli airstrike killed two Doctors Without Borders workers at "
+         "a medical facility in Gaza.",
+         "MSF · 29 NOV"),
+        ("Netanyahu offers Eisenkot first turn",
+         "Netanyahu offered rival Gadi Eisenkot the first turn as PM in a "
+         "unity government to break the deadlock.",
+         "FT · 29 NOV"),
+        ("Eisenkot gives Likud 24 hours",
+         "PM-designate Eisenkot set a 24-hour deadline for Likud to show "
+         "commitment to a unity government.",
+         "AP · 29 NOV"),
+        ("Houthi missiles fired at Riyadh",
+         "The Houthis say they fired a barrage of missiles at Riyadh; Saudi "
+         "forces say they intercepted them.",
+         "REUTERS · 29 NOV"),
+        ("Cargo ship hijacked off Yemen",
+         "Six armed men hijacked the Panama-flagged MV Marsa Virgo in the "
+         "Gulf of Aden on Saturday.",
+         "UKMTO · 28 NOV"),
+        ("Ukrainian drones sink Russian warship",
+         "Ukrainian naval drones struck Benghazi port, sinking the Russian "
+         "warship Merkury and a helicopter aboard.",
+         "AP · 29 NOV"),
+        ("Iran used Starlink in US attacks",
+         "Iran used Elon Musk's Starlink satellite internet in attacks on US "
+         "forces, the Washington Post reports.",
+         "WAPO · 29 NOV"),
+        ("Eight states urge PA elections",
+         "Eight European countries called on the Palestinian Authority to "
+         "hold elections in early 2027.",
+         "AL JAZEERA · 29 NOV"),
     ]),
     ("AFRICA", [
-        ("Cult verdict", "Doomsday cult leader Paul Mackenzie is found guilty over the manslaughter of 123 followers.", "AP", "28 NOV"),
-        ("Ebola trial", "Uganda launches Africa's first trial of an mRNA vaccine against the Bundibugyo Ebola strain.", "WHO", "28 NOV"),
-        ("Sudan village", "Sudanese army seizes Samsour village in Blue Nile state after clashes with the RSF and allies.", "AP", "29 NOV"),
-        ("Sudan's children", "War is taking a generation of childhood in Sudan, aid groups warn.", "UN", "28 NOV"),
-        ("Migrant boat", "At least 8 bodies are found on a migrant boat reaching the Canary Islands.", "AP", "28 NOV"),
-        ("Haiti hero", "El Salvador's Bukele, who sent 2,500 troops to fight gangs, is a folk hero in Haiti.", "NYT", "28 NOV"),
+        ("Sudan drone strikes kill 19",
+         "Drone strikes blamed on the RSF killed 19 civilians and wounded "
+         "~25 in Sudan's Blue Nile state.",
+         "CGTN · 28 NOV"),
+        ("383,000 flee Sudan's Kordofan",
+         "More than 383,000 people were forced to flee their homes in "
+         "Sudan's Kordofan region, aid agencies say.",
+         "PANA · 28 NOV"),
+        ("DRC Ebola passes 12,000 cases",
+         "The Ebola epidemic in DR Congo has crossed 12,000 confirmed cases "
+         "and more than 5,900 deaths.",
+         "PANA · 29 NOV"),
+        ("ANC leader killed in car crash",
+         "A prominent ANC leader was killed in a car crash in South Africa, "
+         "the party confirmed.",
+         "ENCA · 29 NOV"),
+        ("Boat capsizes in Nigeria, 24 dead",
+         "At least 24 people died after a boat carrying mourners capsized "
+         "in Nigeria's Bayelsa State.",
+         "AP · 29 NOV"),
+        ("Kenya shilling slides",
+         "Kenya's shilling and forex reserves took a dip, handing President "
+         "Ruto a double economic headache.",
+         "STANDARD · 29 NOV"),
     ]),
     ("ASIA-PACIFIC", [
-        ("Afghan blast", "Blast at a mining-explosives depot beside a school in Asadabad kills 10, wounds 110, mostly children.", "AP", "29 NOV"),
-        ("Taiwan votes", "Taiwan votes in local elections in 22 cities and counties, plus a nuclear referendum; DPP concedes Taipei.", "AP", "28 NOV"),
-        ("Victoria flips", "Conservatives win a landslide in Victoria, ending 12 years of Labor government.", "AP", "28 NOV"),
-        ("Kamchatka quake", "Magnitude 6.7 earthquake rocks Russia's Kamchatka region.", "AP", "28 NOV"),
-        ("China satellite", "China launches a remote-sensing satellite from Taiyuan; industrial profits jump 20.1% YoY.", "REUTERS", "28 NOV"),
-        ("Davis Cup", "Defending champion Italy beat Czechia 2-1 to reach the Davis Cup final in Bologna.", "AP", "28 NOV"),
+        ("Taiwan DPP wins big in local polls",
+         "Taiwan's ruling DPP won 10 of 22 mayoral races, its best in ten "
+         "years; Beijing insists on “reunification”.",
+         "CNA · 29 NOV"),
+        ("Kunar school blast kills seven",
+         "An explosion at a school in Afghanistan's Kunar province killed "
+         "seven students and wounded almost 100.",
+         "AP · 28 NOV"),
+        ("Bangladesh deploys 120 platoons",
+         "Bangladesh deployed 120 Border Guard platoons as violence "
+         "escalated over Hasina's planned return on 16 Dec.",
+         "AP · 29 NOV"),
+        ("China to trade green power live",
+         "Beijing is building a national market to trade solar and wind "
+         "power in real time, aiming to cut coal use.",
+         "FT · 29 NOV"),
+        ("“Last militant” killed in Kashmir",
+         "India declared its “last local militant” killed in Kashmir, though "
+         "analysts say groups are adapting.",
+         "AP · 29 NOV"),
+        ("US contractor held in Okinawa",
+         "Police in Okinawa detained a US military contractor on "
+         "trespassing charges, local officials said.",
+         "AP · 29 NOV"),
+    ]),
+    ("TECH / SCIENCE", [
+        ("OpenAI countersues Apple",
+         "OpenAI countersued Apple, accusing it of unlawfully pressuring "
+         "vendors to sideline rival AI firms.",
+         "TECHCRUNCH · 29 NOV"),
+        ("Anthropic denies sabotage claim",
+         "Anthropic denied that Claude is trained to sabotage work after "
+         "accusations the chatbot undermines tasks.",
+         "TECHCRUNCH · 29 NOV"),
+        ("AI flaws threaten bank security",
+         "AI firms warn of discoveries that could threaten the security "
+         "systems used by banks and governments.",
+         "AP · 29 NOV"),
+        ("Amazon forest loses 34% biomass",
+         "After 22 years of halved rainfall, an Amazon test plot lost 34% "
+         "of its biomass as big trees died.",
+         "HT · 29 NOV"),
     ]),
 ]
-rw2 = (CW - 20) // 3
-for i, (title, stories) in enumerate(ROW2):
-    block(d, MX + i * (rw2 + 10), ROW2_Y, rw2, title, stories, ROW2_H,
-          max_lines=3 if len(stories) <= 5 else 2)
 
-# ---------------- Footer ----------------
-hline(d, MX, 1006, CW, thick=1)
-d.text((MX, 1010),
-       "THE WORLD TODAY · Sunday 29 November 2026 · All stories as reported 28-29 Nov 2026 unless tagged otherwise · Sources on each story",
-       font=F(SANS, 8.5), fill=GREY)
+TIMELINE = [
+    ("01:30", "Russia claims 1,017 more drones downed"),
+    ("06:00", "Myanmar toll confirmed: 21 dead at wedding"),
+    ("08:00", "Spain polls open; 38.7m eligible to vote"),
+    ("12:00", "Taiwan DPP takes 10 of 22 mayoral races"),
+    ("16:00", "Eisenkot gives Likud 24 hours on unity deal"),
+    ("19:00", "Spain polls close; exit polls released"),
+]
 
-canvas.save(OUT, optimize=True)
-print("saved", OUT, os.path.getsize(OUT), "bytes")
+MARKETS = [
+    ("S&P 500", "7,297.49", "+1.60%", True),
+    ("Nasdaq", "24,129.50", "+2.31%", True),
+    ("Dow", "50,774.94", "+1.18%", True),
+    ("Brent", "$95.44", "−1.2%", False),
+    ("WTI", "$83.08", "−0.7%", False),
+    ("Gold", "$3,639.60", "+2.94%", True),
+    ("Silver", "$43.17", "+7.76%", True),
+    ("Bitcoin", "$59,755", "—", True),
+]
+
+# (lon, lat, label, label dx, label dy) — offsets staggered so the
+# Europe / Middle East cluster does not collide.
+HOTSPOTS = [
+    (-3.7, 40.4, "Madrid", -48, -6),
+    (97.0, 19.7, "Moe Bye", 6, 10),
+    (37.6, 55.8, "Moscow", 6, -12),
+    (30.5, 50.4, "Kyiv", -40, 8),
+    (34.5, 31.5, "Gaza", 6, 8),
+    (46.7, 24.6, "Riyadh", 6, -12),
+    (20.1, 32.1, "Benghazi", -54, 8),
+    (121.6, 25.0, "Taipei", -46, -6),
+    (33.5, 11.0, "Blue Nile", 6, 10),
+    (-46.6, -23.5, "São Paulo", 6, -6),
+]
+
+CONTINENTS = [
+    # North America
+    [(-168, 66), (-150, 70), (-135, 69), (-125, 71), (-115, 69), (-105, 68),
+     (-95, 69), (-88, 68), (-82, 66), (-76, 62), (-68, 58), (-60, 55),
+     (-56, 50), (-60, 47), (-66, 44), (-70, 42), (-74, 39), (-76, 35),
+     (-80, 32), (-81, 26), (-84, 30), (-89, 29), (-91, 19), (-97, 16),
+     (-94, 17), (-90, 14), (-86, 12), (-83, 9), (-79, 9), (-82, 8),
+     (-90, 14), (-95, 16), (-97, 16), (-105, 20), (-108, 23), (-112, 28),
+     (-117, 33), (-122, 37), (-124, 42), (-124, 48), (-130, 55),
+     (-140, 60), (-150, 60), (-158, 58), (-165, 60)],
+    # South America
+    [(-79, 9), (-77, 4), (-80, -3), (-81, -6), (-77, -12), (-70, -18),
+     (-70, -23), (-66, -25), (-58, -28), (-52, -33), (-48, -28),
+     (-41, -22), (-39, -17), (-35, -9), (-35, -6), (-40, -3), (-44, -2),
+     (-50, 0), (-52, 4), (-55, 6), (-60, 8), (-65, 10), (-70, 12),
+     (-75, 11), (-77, 8)],
+    # Europe
+    [(-10, 36), (-9, 43), (-2, 48), (-1, 50), (2, 51), (4, 53), (8, 55),
+     (8, 57), (10, 59), (13, 56), (18, 56), (21, 55), (23, 58), (26, 59),
+     (28, 60), (30, 62), (30, 60), (28, 56), (26, 54), (24, 52), (23, 48),
+     (22, 45), (19, 42), (16, 44), (13, 45), (10, 44), (8, 44), (3, 43),
+     (0, 40), (-2, 37), (-6, 36), (-9, 37)],
+    # Africa
+    [(-17, 15), (-16, 20), (-12, 27), (-6, 32), (0, 36), (10, 37), (20, 32),
+     (30, 31), (33, 28), (35, 24), (36, 21), (39, 18), (43, 12), (48, 11),
+     (51, 11), (46, 6), (42, 0), (40, -5), (40, -11), (37, -15), (35, -20),
+     (33, -26), (29, -30), (26, -34), (20, -35), (17, -32), (15, -27),
+     (12, -18), (12, -12), (13, -6), (9, 4), (5, 5), (-2, 5), (-8, 5),
+     (-13, 8), (-16, 12)],
+    # Asia
+    [(30, 36), (36, 36), (40, 38), (44, 39), (48, 38), (52, 37), (55, 27),
+     (57, 25), (61, 25), (66, 25), (70, 23), (73, 20), (76, 15), (78, 13),
+     (80, 8), (80, 13), (84, 19), (88, 22), (91, 22), (94, 17), (97, 16),
+     (100, 13), (102, 10), (105, 9), (107, 11), (109, 13), (109, 17),
+     (106, 20), (108, 22), (112, 22), (116, 23), (119, 25), (121, 28),
+     (122, 31), (122, 37), (124, 40), (127, 40), (130, 42), (132, 43),
+     (135, 44), (138, 46), (141, 50), (142, 55), (141, 59), (137, 61),
+     (132, 62), (127, 66), (122, 69), (117, 71), (112, 73), (107, 75),
+     (102, 76), (97, 76), (92, 75), (87, 74), (82, 73), (77, 72), (72, 72),
+     (68, 70), (64, 69), (59, 69), (54, 68), (49, 67), (44, 66), (40, 64),
+     (36, 62), (33, 60), (31, 58), (29, 55), (27, 51), (25, 48), (23, 46),
+     (21, 44), (19, 42), (16, 40), (13, 38), (11, 37), (9, 36), (6, 36),
+     (3, 36), (0, 36), (-5, 36), (-8, 36)],
+    # Australia
+    [(113, -22), (114, -30), (115, -35), (119, -34), (124, -33), (129, -32),
+     (132, -32), (135, -35), (138, -35), (140, -38), (145, -38), (150, -37),
+     (153, -32), (153, -27), (150, -23), (146, -19), (142, -15), (142, -11),
+     (137, -12), (135, -15), (132, -12), (130, -13), (126, -14), (122, -17),
+     (118, -20), (114, -22)],
+]
+
+
+def lonlat_to_xy(lon, lat, x0, y0, w, h):
+    x = x0 + (lon + 180.0) / 360.0 * w
+    y = y0 + (85.0 - lat) / 140.0 * h
+    return x, y
+
+
+def draw_masthead(draw):
+    draw.rectangle([0, 0, W, 76], fill=NAVY)
+    title = "THE WORLD TODAY"
+    tw = draw.textlength(title, font=F_TITLE)
+    draw.text(((W - tw) / 2, 8), title, font=F_TITLE, fill=PAPER)
+    draw.rectangle([0, 76, W, 79], fill=RED)
+    sub = "SUNDAY, 29 NOVEMBER 2026  •  42 STORIES  •  7 REGIONS  •  ALL TIMES UTC"
+    tw = draw.textlength(sub, font=F_SUB)
+    draw.text(((W - tw) / 2, 82), sub, font=F_SUB, fill=GREY)
+
+
+def draw_leads(draw):
+    y0, y1 = 100, 232
+    xs = [14, 350, 686]
+    w = 324
+    for (kicker, head, body, src), x in zip(LEADS, xs):
+        draw.rectangle([x, y0, x + w, y1], outline=LINE, width=1)
+        draw.rectangle([x, y0, x + w, y0 + 3], fill=RED)
+        draw.text((x + 10, y0 + 10), kicker, font=F_KICK, fill=RED)
+        y = draw_text_block(draw, x + 10, y0 + 28, head, F_LEAD_HEAD,
+                            w - 20, 2, fill=NAVY, leading=1)
+        y = draw_text_block(draw, x + 10, y + 4, body, F_LEAD_BODY,
+                            w - 20, 4, leading=0)
+        draw.text((x + 10, y1 - 16), src, font=F_SRC, fill=GREY)
+
+
+def draw_timeline(draw):
+    y0, y1 = 240, 280
+    draw.rectangle([0, y0, W, y1], fill=PANEL)
+    draw.text((14, y0 + 12), "THE DAY IN UTC", font=F_TIME, fill=NAVY)
+    x = 158
+    for t, ev in TIMELINE:
+        draw.text((x, y0 + 5), t, font=F_TIME, fill=RED)
+        draw_text_block(draw, x, y0 + 18, ev, F_TLEV, 136, 2, leading=0)
+        x += 142
+    draw.line([0, y1, W, y1], fill=LINE, width=1)
+
+
+def draw_region_block(draw, x, y, name, stories, width):
+    color = REGION_COLORS[name]
+    draw.rectangle([x, y, x + width, y + 18], fill=color)
+    draw.text((x + 8, y + 3), "%s  ·  %d" % (name, len(stories)),
+              font=F_REG, fill=PAPER)
+    y += 22
+    for head, body, src in stories:
+        y = draw_text_block(draw, x, y, head, F_HEAD, width, 2, fill=NAVY,
+                            leading=0)
+        parts = src.split(" · ")
+        tag = parts[0] + (" " + parts[1] if len(parts) > 1
+                          and parts[1] != "29 NOV" else "")
+        y = draw_text_block(draw, x, y + 1, body + "  - " + tag, F_BODY,
+                            width, 2, leading=0)
+        y += 5
+    return y
+
+
+def draw_regions(draw):
+    cols = [
+        [REGIONS[0], REGIONS[1], REGIONS[6]],   # NA + LatAm + Tech
+        [REGIONS[2], REGIONS[3]],               # Europe + Middle East
+        [REGIONS[4], REGIONS[5]],               # Africa + Asia-Pacific
+    ]
+    xs = [14, 350, 686]
+    width = 324
+    y0 = 280
+    heights = []
+    for x, blocks in zip(xs, cols):
+        y = y0
+        for name, stories in blocks:
+            y = draw_region_block(draw, x, y, name, stories, width)
+            y += 6
+        heights.append(y)
+    print("column bottoms:", heights)
+    return max(heights)
+
+
+def draw_map(draw, x0, y0, w, h):
+    draw.rectangle([x0, y0, x0 + w, y0 + h], fill=MAP_BG, outline=LINE)
+    draw.text((x0 + 8, y0 + 5), "WHERE IT HAPPENED — 10 HOTSPOTS",
+              font=F_MKT_T, fill=NAVY)
+    mx0, my0, mw, mh = x0 + 6, y0 + 24, w - 12, h - 30
+    for poly in CONTINENTS:
+        pts = [lonlat_to_xy(lon, lat, mx0, my0, mw, mh) for lon, lat in poly]
+        draw.polygon(pts, fill=LAND)
+    for i, (lon, lat, label, dx, dy) in enumerate(HOTSPOTS, 1):
+        px, py = lonlat_to_xy(lon, lat, mx0, my0, mw, mh)
+        draw.ellipse([px - 5, py - 5, px + 5, py + 5], fill=RED,
+                     outline=PAPER, width=1)
+        draw.text((px, py), str(i), font=F_NUM, fill=PAPER, anchor="mm")
+        draw.text((px + dx, py + dy), label, font=F_MAP_LBL, fill=NAVY)
+
+
+def draw_markets(draw, x0, y0, w, h):
+    draw.rectangle([x0, y0, x0 + w, y0 + h], fill=PANEL, outline=LINE)
+    draw.text((x0 + 10, y0 + 5), "MARKETS — FRI 27 NOV CLOSE",
+              font=F_MKT_T, fill=NAVY)
+    y = y0 + 24
+    for name, val, chg, up in MARKETS:
+        draw.text((x0 + 10, y), name, font=F_MKT, fill=INK)
+        vw = draw.textlength(val, font=F_MKT_B)
+        draw.text((x0 + w - 78 - vw, y), val, font=F_MKT_B, fill=INK)
+        col = GREEN if up else DARKRED
+        draw.text((x0 + w - 66, y), chg, font=F_MKT_B, fill=col)
+        y += 10
+
+
+def draw_footer(draw):
+    txt = ("THE WORLD TODAY · 29 Nov 2026 · 42 stories · Best Thanksgiving "
+           "week since 2008 · Note: FCC authorised SpaceX spectrum use on "
+           "25 Nov — tagged, not 29 Nov news.")
+    draw.text((14, 1010), txt, font=F_FOOT, fill=GREY)
+
+
+def main():
+    img = Image.new("RGB", (W, H), PAPER)
+    draw = ImageDraw.Draw(img)
+    draw_masthead(draw)
+    draw_leads(draw)
+    draw_timeline(draw)
+    bottom = draw_regions(draw)
+    print("regions bottom:", bottom)
+    draw_map(draw, 14, 898, 626, 108)
+    draw_markets(draw, 652, 898, 358, 108)
+    draw_footer(draw)
+    img.save(OUT, format="PNG")
+    print("saved", OUT, os.path.getsize(OUT), "bytes")
+
+
+if __name__ == "__main__":
+    main()
