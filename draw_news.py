@@ -102,47 +102,47 @@ def draw_text_block(draw, x, y, text, fnt, width, max_lines, fill=INK, leading=0
 LEADS = [
     ("LEAD 1 — SPAIN",
      "Spain votes in snap election as PP leads polls",
-     "38.7m Spaniards vote today. Feijóo's People's Party leads on "
-     "~31–32%, ahead of Sánchez's Socialists, with Vox at ~17–19% — "
-     "the far right could enter government for the first time since Franco.",
+     "Turnout hit 45.7% by 14:00 CET, up 5.3 points on 2023. Feijóo's "
+     "PP leads on ~31–32%, Vox at ~17–19%; polls close 20:00 CET, "
+     "first results at 21:00.",
      "REUTERS · 29 NOV"),
     ("LEAD 2 — MYANMAR",
-     "Airstrikes kill ~60 in Myanmar, wedding bombed",
-     "Junta jets hit a wedding in Moe Bye, killing 21 incl. five children; "
-     "a market strike in Rakhine killed nine. A school bombing on Thursday "
-     "killed about 29 more.",
-     "REUTERS · AFP · 29 NOV"),
+     "Airstrikes kill 49 in Myanmar in a day",
+     "Junta jets killed 21 at a wedding in Moe Bye — five of them "
+     "children — and 28 in Rakhine on Saturday, taking the three-day "
+     "toll to about 70. A second bomb fell as rescuers arrived.",
+     "REUTERS · 29 NOV"),
     ("LEAD 3 — DRONE WAR",
-     "Record drone night: Russia claims 1,246 downed",
-     "Moscow says it downed a near-record 1,246 Ukrainian drones overnight, "
-     "460+ aimed at the capital; ten civilians were killed across Ukraine "
-     "on Saturday.",
-     "AP · REUTERS · 29 NOV"),
+     "Second night of 1,000+ drones over Russia",
+     "Moscow claims 1,017 Ukrainian drones downed overnight, 542 aimed "
+     "at the capital. Ukraine says it made the war's first laser kill "
+     "of a jet drone; Kyiv awaits Moscow's answer on a Black Sea ceasefire.",
+     "RFERL · AP · 29 NOV"),
 ]
 
 # (headline, summary, source) — headlines short, summaries <= ~115 chars.
 REGIONS = [
     ("NORTH AMERICA", [
         ("California hit by M5.0 quake",
-         "A magnitude 5.0 quake struck California, USGS says, followed by "
-         "a 4.2 aftershock off Hermosa Beach.",
+         "A magnitude 5.0 quake struck off Manhattan Beach, followed by "
+         "40+ aftershocks; glass shattered at LAX.",
          "USGS · 29 NOV"),
+        ("Biggest US bank failure since 2024",
+         "Regulators shut United Fidelity Bank of Indiana on Friday; the "
+         "$5.9bn lender's deposits move to First Citizens.",
+         "FDIC · 29 NOV"),
+        ("US measles cases top 5,800",
+         "The CDC counts 5,838 measles cases in 2026, the most since 1991; "
+         "the US also lost its measles elimination status.",
+         "CDC · 20 NOV"),
+        ("Mexico files complaint over DEA tip line",
+         "Sheinbaum filed a formal complaint after the DEA opened "
+         "anonymous tip lines in Mexico, calling it interference.",
+         "AP · 27 NOV"),
         ("CNN airs unseen Epstein photos",
          "CNN broadcast previously unpublished photos of Jeffrey Epstein at "
          "Donald Trump's 1993 wedding.",
          "CNN · 29 NOV"),
-        ("Trump threatens to halt trade",
-         "Trump suggested ending trade with Mexico and the EU if the Federal "
-         "Reserve does not cut interest rates.",
-         "AP · 29 NOV"),
-        ("ICE shooting in Austin sparks fury",
-         "A 28-year-old Venezuelan man was shot by an ICE agent in Austin, "
-         "Texas, drawing protests.",
-         "AP · 29 NOV"),
-        ("Beach Boys' Mike Love dies at 85",
-         "Mike Love, frontman of the Beach Boys, has died aged 85, the band's "
-         "representatives confirmed.",
-         "AP · 29 NOV"),
     ]),
     ("LATIN AMERICA", [
         ("Ecuador votes in local elections",
@@ -153,14 +153,14 @@ REGIONS = [
          "Two police operations on the São Paulo coast killed 84 people, "
          "mostly Black men, defenders say.",
          "G1 · 28 NOV"),
-        ("Mexico bus crash kills five",
-         "Five people died, including a child, when a bus from Saltillo hit "
-         "a truck near Rincón de Romos.",
-         "RIO TIMES · 28 NOV"),
         ("Machado returns from exile",
          "María Corina Machado returned after nearly a year in exile: "
          "“I am here. With you.”",
          "BBC · 29 NOV"),
+        ("Tribunal rejects Falklands oil block",
+         "The Law of the Sea tribunal ruled 18–3 against Argentina's bid "
+         "to halt the Sea Lion oil project off the Falklands.",
+         "UN · 28 NOV"),
     ]),
     ("EUROPE", [
         ("France slides into recession",
@@ -171,22 +171,22 @@ REGIONS = [
          "Britain's £340bn benefits system was hit by a cyberattack detected "
          "Thursday, forcing systems offline.",
          "BBC · 29 NOV"),
-        ("EU budget talks end in deadlock",
-         "EU budget talks ended short as spending rows intensified, with no "
-         "deal on the bloc's next long-term budget.",
-         "EU · 29 NOV"),
+        ("Swiss back looser arms export rules",
+         "Swiss voters backed easing arms exports to 36 partner states by "
+         "~54%; exports to Ukraine stay banned.",
+         "REUTERS · 29 NOV"),
         ("Tirana clashes over PM Rama",
-         "Clashes erupted in Tirana as thousands protested demanding Prime "
-         "Minister Edi Rama step down.",
-         "AP · 28 NOV"),
-        ("Thousands rally in Georgia",
-         "Many citizens rallied against the government across Georgia in the "
-         "latest wave of street protests.",
+         "Dozens were injured in clashes in Tirana as thousands protested "
+         "demanding Prime Minister Edi Rama step down.",
          "AP · 29 NOV"),
-        ("Drones downed at UK airbase",
-         "US troops shot down drones at RAF Lakenheath; fingers point to "
-         "Iran, the Financial Times reports.",
-         "FT · 29 NOV"),
+        ("Thousands rally in Georgia",
+         "A large rally in Tbilisi marked two years since the start of "
+         "Georgia's pro-European street protests.",
+         "AP · 29 NOV"),
+        ("US repelled drones at UK airbase",
+         "US forces repelled drones that approached RAF Lakenheath earlier "
+         "this month, officials said Saturday.",
+         "WAPO · 29 NOV"),
     ]),
     ("MIDDLE EAST", [
         ("Airstrike kills two MSF staff",
@@ -202,25 +202,25 @@ REGIONS = [
          "commitment to a unity government.",
          "AP · 29 NOV"),
         ("Houthi missiles fired at Riyadh",
-         "The Houthis say they fired a barrage of missiles at Riyadh; Saudi "
-         "forces say they intercepted them.",
+         "Saudi defences intercepted three Houthi ballistic missiles aimed "
+         "at Riyadh and the Eastern Province.",
          "REUTERS · 29 NOV"),
-        ("Cargo ship hijacked off Yemen",
-         "Six armed men hijacked the Panama-flagged MV Marsa Virgo in the "
-         "Gulf of Aden on Saturday.",
-         "UKMTO · 28 NOV"),
+        ("Pakistan sends troops to Saudi Arabia",
+         "Pakistan deployed troops to bolster Saudi defences after Houthi "
+         "attacks, under the Makkah defence pact.",
+         "AP · 29 NOV"),
+        ("Two tankers hit mines in Hormuz",
+         "Two tankers struck naval mines in the Strait of Hormuz early "
+         "Sunday; one caught fire. Iran says it stays shut.",
+         "AL JAZEERA · 29 NOV"),
+        ("Kuwait drone 'Iranian-made', Italy says",
+         "Two Italian technicians died in a Nov 26 drone strike on a "
+         "Kuwaiti base; Italy blames Iran, which denies it.",
+         "AP · 29 NOV"),
         ("Ukrainian drones sink Russian warship",
          "Ukrainian naval drones struck Benghazi port, sinking the Russian "
          "warship Merkury and a helicopter aboard.",
          "AP · 29 NOV"),
-        ("Iran used Starlink in US attacks",
-         "Iran used Elon Musk's Starlink satellite internet in attacks on US "
-         "forces, the Washington Post reports.",
-         "WAPO · 29 NOV"),
-        ("Eight states urge PA elections",
-         "Eight European countries called on the Palestinian Authority to "
-         "hold elections in early 2027.",
-         "AL JAZEERA · 29 NOV"),
     ]),
     ("AFRICA", [
         ("Sudan drone strikes kill 19",
@@ -235,10 +235,10 @@ REGIONS = [
          "The Ebola epidemic in DR Congo has crossed 12,000 confirmed cases "
          "and more than 5,900 deaths.",
          "PANA · 29 NOV"),
-        ("ANC leader killed in car crash",
-         "A prominent ANC leader was killed in a car crash in South Africa, "
-         "the party confirmed.",
-         "ENCA · 29 NOV"),
+        ("Uganda starts mRNA Ebola trial",
+         "Uganda launched Africa's first mRNA Ebola vaccine trial with "
+         "Moderna; 224 volunteers, aged one and up.",
+         "REUTERS · 27 NOV"),
         ("Boat capsizes in Nigeria, 24 dead",
          "At least 24 people died after a boat carrying mourners capsized "
          "in Nigeria's Bayelsa State.",
@@ -251,27 +251,27 @@ REGIONS = [
     ("ASIA-PACIFIC", [
         ("Taiwan DPP wins big in local polls",
          "Taiwan's ruling DPP won 10 of 22 mayoral races, its best in ten "
-         "years; Beijing insists on “reunification”.",
+         "years; the KMT kept Taipei, Chiang re-elected.",
          "CNA · 29 NOV"),
-        ("Kunar school blast kills seven",
+        ("Duterte trial opens Monday at ICC",
+         "Ex-president Duterte, 81, goes on trial in The Hague over "
+         "drug-war killings; the first Asian leader tried by the ICC.",
+         "AP · 29 NOV"),
+        ("Kamchatka hit by M6.7 quake",
+         "A magnitude 6.7 quake struck Russia's Kamchatka peninsula at "
+         "188km depth; no damage or tsunami reported.",
+         "USGS · 29 NOV"),
+        ("Kunar school blast kills ten",
          "An explosion at a school in Afghanistan's Kunar province killed "
-         "seven students and wounded almost 100.",
-         "AP · 28 NOV"),
+         "ten students and wounded about 110.",
+         "AP · 29 NOV"),
         ("Bangladesh deploys 120 platoons",
          "Bangladesh deployed 120 Border Guard platoons as violence "
          "escalated over Hasina's planned return on 16 Dec.",
          "AP · 29 NOV"),
-        ("China to trade green power live",
-         "Beijing is building a national market to trade solar and wind "
-         "power in real time, aiming to cut coal use.",
-         "FT · 29 NOV"),
         ("“Last militant” killed in Kashmir",
          "India declared its “last local militant” killed in Kashmir, though "
          "analysts say groups are adapting.",
-         "AP · 29 NOV"),
-        ("US contractor held in Okinawa",
-         "Police in Okinawa detained a US military contractor on "
-         "trespassing charges, local officials said.",
          "AP · 29 NOV"),
     ]),
     ("TECH / SCIENCE", [
@@ -283,14 +283,14 @@ REGIONS = [
          "Anthropic denied that Claude is trained to sabotage work after "
          "accusations the chatbot undermines tasks.",
          "TECHCRUNCH · 29 NOV"),
-        ("AI flaws threaten bank security",
-         "AI firms warn of discoveries that could threaten the security "
-         "systems used by banks and governments.",
-         "AP · 29 NOV"),
-        ("Amazon forest loses 34% biomass",
-         "After 22 years of halved rainfall, an Amazon test plot lost 34% "
-         "of its biomass as big trees died.",
-         "HT · 29 NOV"),
+        ("Hera finds stadium-sized crater",
+         "ESA's Hera probe found a stadium-sized crater on asteroid "
+         "Dimorphos, left by NASA's 2022 DART impact.",
+         "ESA · 25 NOV"),
+        ("Nvidia brings back Jensen Huang",
+         "Nvidia's board unanimously reinstated Jensen Huang as CEO 11 days "
+         "after he resigned; shares jumped 30%.",
+         "CNN · 23 NOV"),
     ]),
 ]
 
@@ -299,7 +299,7 @@ TIMELINE = [
     ("06:00", "Myanmar toll confirmed: 21 dead at wedding"),
     ("08:00", "Spain polls open; 38.7m eligible to vote"),
     ("12:00", "Taiwan DPP takes 10 of 22 mayoral races"),
-    ("16:00", "Eisenkot gives Likud 24 hours on unity deal"),
+    ("13:00", "Spain turnout 45.7% at 14:00 CET, +5.3pp"),
     ("19:00", "Spain polls close; exit polls released"),
 ]
 
@@ -320,13 +320,13 @@ HOTSPOTS = [
     (-3.7, 40.4, "Madrid", -48, -6),
     (97.0, 19.7, "Moe Bye", 6, 10),
     (37.6, 55.8, "Moscow", 6, -12),
-    (30.5, 50.4, "Kyiv", -40, 8),
-    (34.5, 31.5, "Gaza", 6, 8),
-    (46.7, 24.6, "Riyadh", 6, -12),
+    (30.5, 50.4, "Kyiv", -40, -14),
+    (34.5, 31.5, "Gaza", 8, 10),
+    (46.7, 24.6, "Riyadh", 6, -16),
     (20.1, 32.1, "Benghazi", -54, 8),
-    (121.6, 25.0, "Taipei", -46, -6),
-    (33.5, 11.0, "Blue Nile", 6, 10),
-    (-46.6, -23.5, "São Paulo", 6, -6),
+    (121.6, 25.0, "Taipei", -46, -14),
+    (33.5, 11.0, "Blue Nile", -60, 12),
+    (57.0, 26.5, "Hormuz", 6, 10),
 ]
 
 CONTINENTS = [
@@ -494,9 +494,8 @@ def draw_markets(draw, x0, y0, w, h):
 
 
 def draw_footer(draw):
-    txt = ("THE WORLD TODAY · 29 Nov 2026 · 42 stories · Best Thanksgiving "
-           "week since 2008 · Note: FCC authorised SpaceX spectrum use on "
-           "25 Nov — tagged, not 29 Nov news.")
+    txt = ("THE WORLD TODAY · 29 Nov 2026 · 42 stories · Spain results due "
+           "after 21:00 CET · Duterte trial opens Monday at the ICC.")
     draw.text((14, 1010), txt, font=F_FOOT, fill=GREY)
 
 
